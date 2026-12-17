@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Aragro — Diagnóstico de conexión</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 101 50'%3E%3Cpath fill='%2300D0A6' d='M59.2 9.7c1.8-.9 1.8-2.3-.1-3.2L47.4.9c-1.8-.9-4.7-.8-6.5 0L2.1 20.3c-1.8.9-1.8 2.3.1 3.2l11.7 5.6c1.8.9 4.7.8 6.5-.1L59.2 9.7z'/%3E%3Cpath fill='%2300BEB3' d='M87.4 22.8c1.8-.9 1.8-2.3-.1-3.2L75.6 14c-1.8-.9-4.8-.9-6.6.1L30 33.7c-1.8.9-1.8 2.3.1 3.2l11.8 5.6c1.8.9 4.8.9 6.6-.1l38.9-19.6z'/%3E%3C/svg%3E"
+  />
+  <style>
+    :root {
+      --brand-navy: #273456;
+      --brand-navy-dark: #1c263f;
+      --brand-primary: #0077ff;
+      --brand-primary-hover: #0066db;
+      --brand-teal: #00beb3;
+      --brand-green: #00e58d;
+      --bg-page: #f5f5f5;
+      --bg-card: #ffffff;
+      --border: #e5e7eb;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --ok: #52c41a;
+      --ok-bg: #f6ffed;
+      --ok-border: #b7eb8f;
+      --warn: #faad14;
+      --warn-bg: #fffbe6;
+      --warn-border: #ffe58f;
+      --fail: #f5222d;
+      --fail-bg: #fff2f0;
+      --fail-border: #ffccc7;
+      --running-bg: #f0f7ff;
+      --running-border: #bae0ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: Lato, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      background: var(--brand-navy);
+      color: #ffffff;
+      border-bottom: 3px solid var(--brand-teal);
+    }
+
+    .topbar-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      height: 36px;
+      width: auto;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .brand-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--brand-navy-dark);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 6px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.72);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .lang-btn[aria-pressed="true"] {
+      background: var(--brand-primary);
+      color: #ffffff;
+    }
+
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .banner {
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      border: 1px solid var(--running-border);
+      background: var(--running-bg);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .banner--ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+
+    .banner--warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .banner--fail {
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+    }
+
+    .banner-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+      background: var(--brand-primary);
+    }
+
+    .banner--ok .banner-dot {
+      background: var(--ok);
+    }
+
+    .banner--warn .banner-dot {
+      background: var(--warn);
+    }
+
+    .banner--fail .banner-dot {
+      background: var(--fail);
+    }
+
+    .banner--running .banner-dot {
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .banner-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .banner-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 520px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-tile {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-value {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--brand-navy);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-value--ok { color: #389e0d; }
+    .kpi-value--warn { color: #d48806; }
+    .kpi-value--fail { color: #cf1322; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--brand-navy);
+      background: #fafafa;
+    }
+
+    .row {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row:last-child {
+      border-bottom: 0;
+    }
+
+    .row-main {
+      min-width: 0;
+    }
+
+    .row-label {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .row-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+
+    .badge--pending {
+      color: var(--brand-primary);
+      background: var(--running-bg);
+      border-color: var(--running-border);
+    }
+
+    .badge--ok {
+      color: #389e0d;
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+
+    .badge--warn {
+      color: #d48806;
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .badge--fail {
+      color: #cf1322;
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 520px) {
+      .actions {
+        grid-template-columns: 1fr 1fr;
+      }
+      .btn-retry {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--brand-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-primary-hover);
+    }
+
+    .btn-whatsapp {
+      background: #1ea952;
+      color: #ffffff;
+    }
+
+    .btn-whatsapp:hover {
+      background: #188f44;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--brand-navy);
+      border-color: #d1d5db;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #f9fafb;
+    }
+
+    details.report-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    details.report-box summary {
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brand-navy);
+      cursor: pointer;
+      user-select: none;
+      background: #fafafa;
+    }
+
+    .report-pre {
+      margin: 0;
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #374151;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #ffffff;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ext-link-wrap {
+      margin-top: 14px;
+      text-align: center;
+    }
+
+    .ext-link {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brand-primary);
+      text-decoration: none;
+    }
+
+    .ext-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" width="101" height="82" viewBox="0 0 101 82" role="img" aria-label="Aragro">
+          <defs>
+            <linearGradient id="ag-a" x1="17.792%" x2="111.988%" y1="42.688%" y2="65.547%">
+              <stop offset="0%" stop-color="#00BEB3" />
+              <stop offset="57.1%" stop-color="#00D0A6" />
+              <stop offset="99.96%" stop-color="#00E58D" />
+            </linearGradient>
+            <linearGradient id="ag-b" x1="9.797%" x2="87.148%" y1="59.582%" y2="41.211%">
+              <stop offset=".043%" stop-color="#00BFB3" />
+              <stop offset="57.1%" stop-color="#00D2A6" />
+              <stop offset="99.96%" stop-color="#00E78A" />
+            </linearGradient>
+            <linearGradient id="ag-c" x1="14.689%" x2="116.762%" y1="39.829%" y2="66.829%">
+              <stop offset="0%" stop-color="#00BEB3" />
+              <stop offset="57.1%" stop-color="#00D0A6" />
+              <stop offset="99.96%" stop-color="#00E58D" />
+            </linearGradient>
+            <linearGradient id="ag-d" x1="13.485%" x2="87.651%" y1="59.892%" y2="39.744%">
+              <stop offset="0%" stop-color="#00BEB3" />
+              <stop offset="57.1%" stop-color="#00D0A6" />
+              <stop offset="99.96%" stop-color="#00E58D" />
+            </linearGradient>
+          </defs>
+          <g fill="none" fill-rule="evenodd">
+            <g>
+              <path fill="url(#ag-a)" d="M68.9 14.2L54 21.7 29.7 10.1c-1.8-.9-1.8-2.3-.1-3.2l11.5-5.8c1.8-.9 4.7-.9 6.5 0l26.7 12.7c-1.7-.5-3.9-.3-5.4.4" transform="translate(6)" />
+              <path fill="url(#ag-b)" d="M59.2 9.7c1.8-.9 1.8-2.3-.1-3.2L47.4.9c-1.8-.9-4.7-.8-6.5 0L2.1 20.3c-1.8.9-1.8 2.3.1 3.2l11.7 5.6c1.8.9 4.7.8 6.5-.1L59.2 9.7z" transform="translate(6)" />
+              <path fill="url(#ag-c)" d="M30.2 33.7c-1.5.8-1.7 1.9-.6 2.8l-27.4-13c-1.8-.9-1.8-2.3-.1-3.2l11.5-5.8c1.8-.9 4.7-.9 6.5 0l24.8 11.8-14.7 7.4z" transform="translate(6)" />
+              <path fill="url(#ag-d)" d="M87.4 22.8c1.8-.9 1.8-2.3-.1-3.2L75.6 14c-1.8-.9-4.8-.9-6.6.1L30 33.7c-1.8.9-1.8 2.3.1 3.2l11.8 5.6c1.8.9 4.8.9 6.6-.1l38.9-19.6z" transform="translate(6)" />
+            </g>
+            <g fill="#FFF">
+              <path d="M9.7 18.8c-1.2 0-2.4-.2-3.5-.7-1.1-.5-2-1.1-2.8-1.9-.8-.8-1.4-1.8-1.9-2.8C1 12.3.8 11.2.8 10c0-1.2.2-2.4.7-3.5.5-1.1 1.1-2 1.9-2.8.8-.8 1.8-1.4 2.8-1.9 1.1-.5 2.2-.7 3.5-.7 1.2 0 2.4.2 3.5.7 1.1.5 2 1.1 2.8 1.9.8.8 1.4 1.8 1.9 2.8.5 1.1.7 2.2.7 3.5v8.9h-3.7V10c0-.7-.1-1.4-.4-2.1-.3-.6-.6-1.2-1.1-1.7-.5-.5-1-.9-1.7-1.1-.6-.3-1.3-.4-2-.4s-1.4.1-2 .4c-.6.3-1.2.6-1.7 1.1-.5.5-.9 1-1.1 1.7-.3.6-.4 1.3-.4 2.1 0 .7.1 1.4.4 2 .3.6.6 1.2 1.1 1.7.5.5 1 .9 1.7 1.1.6.3 1.3.4 2 .4h.7c.2 0 .4-.1.6-.1l.9 3.6c-1.1 0-1.8.1-2.2.1M20.5 9.8c0-1.2.2-2.4.7-3.5.5-1.1 1.1-2 1.9-2.8.8-.8 1.8-1.5 2.9-1.9 1.1-.5 2.3-.7 3.5-.7v3.7c-.7 0-1.4.1-2 .4-.6.3-1.2.6-1.7 1.1-.5.5-.9 1-1.1 1.7-.3.6-.4 1.3-.4 2v8.9h-3.7V9.8h-.1zM73.3 9.8c0-1.2.2-2.4.7-3.5.5-1.1 1.1-2 1.9-2.8.8-.8 1.8-1.5 2.9-1.9 1.1-.5 2.3-.7 3.5-.7v3.7c-.7 0-1.4.1-2 .4-.6.3-1.2.6-1.7 1.1-.5.5-.9 1-1.1 1.7-.3.6-.4 1.3-.4 2v8.9h-3.7V9.8h-.1zM39.5 18.8c-1.2 0-2.4-.2-3.5-.7-1.1-.5-2-1.1-2.8-1.9-.8-.8-1.4-1.8-1.9-2.8-.5-1.1-.7-2.2-.7-3.4 0-1.2.2-2.4.7-3.5.5-1.1 1.1-2 1.9-2.8.8-.8 1.8-1.4 2.8-1.9 1.1-.5 2.2-.7 3.5-.7 1.2 0 2.4.2 3.5.7 1.1.5 2 1.1 2.8 1.9.8.8 1.4 1.8 1.9 2.8.5 1.1.7 2.2.7 3.5v8.9h-3.7V10c0-.7-.1-1.4-.4-2.1-.3-.6-.6-1.2-1.1-1.7-.5-.5-1-.9-1.7-1.1-.6-.3-1.3-.4-2-.4s-1.4.1-2 .4c-.6.3-1.2.6-1.7 1.1-.5.5-.9 1-1.1 1.7-.3.6-.4 1.3-.4 2.1 0 .7.1 1.4.4 2 .3.6.6 1.2 1.1 1.7.5.5 1 .9 1.7 1.1.6.3 1.3.4 2 .4h.7c.2 0 .4-.1.6-.1l.9 3.6c-1.1 0-1.9.1-2.2.1M70.2 18.1V9.8c0-1.2-.2-2.4-.7-3.5-.5-1.1-1.1-2-1.9-2.8-.8-.8-1.8-1.4-2.8-1.9-1.1-.5-2.2-.7-3.5-.7-1.2 0-2.4.2-3.5.7-1.1.5-2 1.1-2.8 1.9-.8.8-1.4 1.8-1.9 2.8-.5 1.1-.7 2.2-.7 3.5 0 1.2.2 2.4.7 3.4.5 1.1 1.1 2 1.9 2.8.8.8 1.8 1.5 2.8 1.9 1.1.5 2.2.7 3.5.7.4 0 1.1-.1 2.1-.3l-.9-3.6c-.2 0-.4.1-.6.1h-.7c-.7 0-1.4-.1-2-.4-.6-.3-1.2-.7-1.7-1.1-.5-.5-.9-1-1.1-1.7-.3-.6-.4-1.3-.4-2s.1-1.4.4-2.1c.3-.6.6-1.2 1.1-1.7.5-.5 1-.9 1.7-1.1.6-.3 1.3-.4 2-.4s1.4.1 2 .4c.6.3 1.2.6 1.7 1.1.5.5.9 1 1.1 1.7.3.6.4 1.3.4 2.1v8.3c0 .7-.1 1.3-.4 2-.3.6-.6 1.2-1.1 1.7-.5.5-1 .9-1.7 1.1-.6.3-1.3.4-2 .4h-6v3.7h6c1.2 0 2.4-.2 3.5-.7 1.1-.5 2-1.1 2.8-1.9.8-.8 1.5-1.8 1.9-2.9.6-.8.8-1.9.8-3.2zM97.2 10c0 2.9-2.4 5.3-5.3 5.3s-5.3-2.4-5.3-5.3 2.4-5.3 5.3-5.3 5.3 2.4 5.3 5.3zm-5.3-9C87 1 83 5 83 9.9s4 8.9 8.9 8.9 8.9-4 8.9-8.9-4-8.9-8.9-8.9z" transform="translate(0 55)" />
+            </g>
+          </g>
+        </svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-title" id="header-title">Diagnóstico de conexión</span>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" id="btn-es" aria-pressed="true">ES</button>
+        <button type="button" class="lang-btn" id="btn-en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="banner banner--running" id="summary-banner" aria-live="polite">
+      <span class="banner-dot" aria-hidden="true"></span>
+      <div>
+        <h1 class="banner-title" id="summary-title">Probando conexión...</h1>
+        <p class="banner-desc" id="summary-desc">Esto tarda unos 4–6 segundos (~2.5 MB).</p>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpi-grid" aria-label="Resumen"></section>
+
+    <section class="card" aria-labelledby="section-checks">
+      <div class="card-header" id="section-checks">Latencia y velocidad</div>
+      <div id="checks-list"></div>
+    </section>
+
+    <section class="card" aria-labelledby="section-network">
+      <div class="card-header" id="section-network">Red y dispositivo</div>
+      <div id="network-list"></div>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="btn-copy">Copiar reporte para soporte</button>
+      <a class="btn btn-whatsapp" id="btn-whatsapp" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+      <button type="button" class="btn btn-secondary btn-retry" id="btn-retry">Volver a probar</button>
+    </div>
+
+    <details class="report-box">
+      <summary id="report-summary">Ver reporte de texto</summary>
+      <pre class="report-pre" id="report-pre"></pre>
+    </details>
+
+    <div class="ext-link-wrap">
+      <a class="ext-link" id="link-cf-speed" href="https://speed.cloudflare.com" target="_blank" rel="noopener noreferrer">Prueba avanzada de velocidad (Cloudflare) ↗</a>
+    </div>
+
+    <p class="footer-note" id="footer-note">Página independiente de diagnóstico · Aragro</p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STRINGS = {
+        es: {
+          pageTitle: "Aragro — Diagnóstico de conexión",
+          headerTitle: "Diagnóstico de conexión",
+          sectionChecks: "Latencia y velocidad",
+          sectionNetwork: "Red y dispositivo",
+          copyBtn: "Copiar reporte para soporte",
+          copiedBtn: "Reporte copiado al portapapeles",
+          whatsappBtn: "Enviar por WhatsApp",
+          retryBtn: "Volver a probar",
+          retryingBtn: "Probando...",
+          reportSummary: "Ver reporte de texto",
+          cfSpeedLink: "Prueba avanzada de velocidad (Cloudflare) ↗",
+          footerNote: "Página independiente de diagnóstico · Aragro",
+          checking: "Probando...",
+          ok: "OK",
+          slow: "Lento",
+          warn: "Inestable",
+          failed: "Error",
+          timeout: "Tiempo agotado",
+          yes: "Sí",
+          no: "No",
+          unavailable: "No disponible",
+          kpi: {
+            download: "Descarga",
+            upload: "Subida",
+            api: "Aragro API",
+            jitterLoss: "Jitter / Pérdida",
+          },
+          labels: {
+            internet: "Internet general",
+            internetSub: "Conectividad básica desde este dispositivo",
+            web: "Aragro Web (app.aragro.com)",
+            webSub: "6 muestras consecutivas (frío + cálido)",
+            api: "Aragro API (api.aragro.com)",
+            apiSub: "6 muestras consecutivas (frío + cálido)",
+            cfEdge: "Cloudflare Edge",
+            cfEdgeSub: "Ruta hacia el nodo Cloudflare más cercano",
+            speed: "Velocidad (Download / Upload)",
+            speedSub: "Prueba rápida (2 MB bajada / 500 KB subida)",
+            ipIsp: "IP pública y operador (ISP)",
+            location: "Ubicación aproximada",
+            browserNet: "Estado del navegador",
+            timestamp: "Fecha y hora",
+          },
+          seriesDetail: function (s) {
+            if (s.failed === s.total) return s.lastError || STRINGS.es.failed;
+            var parts = [
+              "mediana " + s.medianMs + " ms",
+              "máx " + s.maxMs + " ms",
+              "jitter " + s.jitterMs + " ms",
+            ];
+            if (s.coldMs !== null) parts.push("1.ª " + s.coldMs + " ms");
+            parts.push("pérdida " + s.failed + "/" + s.total + " (" + s.lossPct + "%)");
+            return parts.join(" · ");
+          },
+          speedDetail: function (dl, ul, t) {
+            var d = dl.status === "pending" ? "..." : dl.mbps !== null ? dl.mbps.toFixed(1) + " Mbps" : dl.error || t.failed;
+            var u = ul.status === "pending" ? "..." : ul.mbps !== null ? ul.mbps.toFixed(1) + " Mbps" : ul.error || t.failed;
+            return "Bajada: " + d + " · Subida: " + u;
+          },
+          banner: {
+            runningTitle: "Probando conexión...",
+            runningDesc: "Midiendo latencia, jitter, pérdida de paquetes, Cloudflare Edge y velocidad (~4–6 s).",
+            HEALTHY: {
+              title: "Todo responde correctamente desde esta red",
+              desc: "Si Aragro sigue fallando en otra pestaña, cierra completamente el navegador y vuelve a abrirlo (o prueba en incógnito). Si continúa, envía este reporte a soporte.",
+            },
+            NO_INTERNET: {
+              title: "Sin conexión a internet en este dispositivo",
+              desc: "No hay salida a internet desde esta red. Revisa el Wi-Fi, cable o router antes de volver a intentar.",
+            },
+            ARAGRO_UNREACHABLE: {
+              title: "Internet funciona, pero no hay acceso a Aragro",
+              desc: "Prueba abrir https://app.aragro.com desde un celular con datos móviles (4G/LTE, sin Wi-Fi) y envía este reporte a soporte por WhatsApp.",
+            },
+            ARAGRO_PACKET_LOSS: {
+              title: "Pérdida de paquetes al conectar con Aragro",
+              desc: "Algunas peticiones a Aragro fallaron o expiraron. Prueba con datos móviles (4G/LTE) para comparar y envía este reporte a soporte.",
+            },
+            CLOUDFLARE_EDGE_ISSUE: {
+              title: "Aragro responde bien, pero hay problemas hacia Cloudflare Edge",
+              desc: "Los servidores principales de Aragro responden directo, pero tu red presenta fallos hacia Cloudflare. Envía este reporte a soporte si ves errores en otros módulos.",
+            },
+            UNSTABLE_OR_SLOW_LINK: {
+              title: "Conexión lenta o inestable detectada",
+              desc: "Aragro responde, pero hay latencia/jitter alto o poca velocidad en la red. Si puedes, prueba en 4G/LTE y comparte este reporte con soporte.",
+            },
+          },
+        },
+        en: {
+          pageTitle: "Aragro — Connection Check",
+          headerTitle: "Connection Check",
+          sectionChecks: "Latency & speed",
+          sectionNetwork: "Network & device",
+          copyBtn: "Copy report for support",
+          copiedBtn: "Report copied to clipboard",
+          whatsappBtn: "Send via WhatsApp",
+          retryBtn: "Run again",
+          retryingBtn: "Testing...",
+          reportSummary: "View plain-text report",
+          cfSpeedLink: "Advanced speed test (Cloudflare) ↗",
+          footerNote: "Independent diagnostic page · Aragro",
+          checking: "Checking...",
+          ok: "OK",
+          slow: "Slow",
+          warn: "Unstable",
+          failed: "Failed",
+          timeout: "Timeout",
+          yes: "Yes",
+          no: "No",
+          unavailable: "Unavailable",
+          kpi: {
+            download: "Download",
+            upload: "Upload",
+            api: "Aragro API",
+            jitterLoss: "Jitter / Loss",
+          },
+          labels: {
+            internet: "General internet",
+            internetSub: "Basic connectivity from this device",
+            web: "Aragro Web (app.aragro.com)",
+            webSub: "6 sequential probes (cold + warm)",
+            api: "Aragro API (api.aragro.com)",
+            apiSub: "6 sequential probes (cold + warm)",
+            cfEdge: "Cloudflare Edge",
+            cfEdgeSub: "Route to nearest Cloudflare PoP",
+            speed: "Speed (Download / Upload)",
+            speedSub: "Quick test (2 MB down / 500 KB up)",
+            ipIsp: "Public IP & ISP",
+            location: "Approximate location",
+            browserNet: "Browser state",
+            timestamp: "Timestamp",
+          },
+          seriesDetail: function (s) {
+            if (s.failed === s.total) return s.lastError || STRINGS.en.failed;
+            var parts = [
+              "median " + s.medianMs + " ms",
+              "max " + s.maxMs + " ms",
+              "jitter " + s.jitterMs + " ms",
+            ];
+            if (s.coldMs !== null) parts.push("cold " + s.coldMs + " ms");
+            parts.push("loss " + s.failed + "/" + s.total + " (" + s.lossPct + "%)");
+            return parts.join(" · ");
+          },
+          speedDetail: function (dl, ul, t) {
+            var d = dl.status === "pending" ? "..." : dl.mbps !== null ? dl.mbps.toFixed(1) + " Mbps" : dl.error || t.failed;
+            var u = ul.status === "pending" ? "..." : ul.mbps !== null ? ul.mbps.toFixed(1) + " Mbps" : ul.error || t.failed;
+            return "Down: " + d + " · Up: " + u;
+          },
+          banner: {
+            runningTitle: "Running diagnostics...",
+            runningDesc: "Measuring latency, jitter, packet loss, Cloudflare Edge, and speed (~4–6 s).",
+            HEALTHY: {
+              title: "All Aragro endpoints are reachable from this network",
+              desc: "If Aragro still fails in another tab, close the browser completely and reopen it (or test in Incognito). If it continues, send this report to support.",
+            },
+            NO_INTERNET: {
+              title: "No internet connection on this device",
+              desc: "This device cannot reach the internet. Check Wi-Fi, cable, or router and run the check again.",
+            },
+            ARAGRO_UNREACHABLE: {
+              title: "Internet is working, but Aragro is unreachable",
+              desc: "Try opening https://app.aragro.com on a phone using mobile data (4G/LTE, Wi-Fi off) and send this report to support on WhatsApp.",
+            },
+            ARAGRO_PACKET_LOSS: {
+              title: "Packet loss detected reaching Aragro",
+              desc: "Some requests to Aragro failed or timed out. Test on mobile data (4G/LTE) to compare and send this report to support.",
+            },
+            CLOUDFLARE_EDGE_ISSUE: {
+              title: "Aragro responds fine, but Cloudflare Edge has errors on this network",
+              desc: "Core Aragro servers are reachable directly, while requests to Cloudflare Edge failed. Send this report to support if you see issues.",
+            },
+            UNSTABLE_OR_SLOW_LINK: {
+              title: "Slow or unstable connection detected",
+              desc: "Aragro responds, but high latency/jitter or low throughput was detected. If possible, compare on 4G/LTE and share this report with support.",
+            },
+          },
+        },
+      };
+
+      var initialLang = new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "es";
+
+      function emptySeries(total) {
+        return {
+          status: "pending",
+          total: total,
+          failed: 0,
+          lossPct: 0,
+          coldMs: null,
+          medianMs: null,
+          maxMs: null,
+          jitterMs: null,
+          lastError: null,
+        };
+      }
+
+      var state = {
+        lang: initialLang,
+        running: true,
+        copied: false,
+        internet: { status: "pending", ms: null, error: null },
+        web: emptySeries(6),
+        api: emptySeries(6),
+        cf: Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null }),
+        download: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
+        upload: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
+        ipInfo: { status: "pending", ip: null, org: null, location: null, error: null },
+        env: collectEnv(),
+      };
+
+      var els = {
+        btnEs: document.getElementById("btn-es"),
+        btnEn: document.getElementById("btn-en"),
+        headerTitle: document.getElementById("header-title"),
+        summaryBanner: document.getElementById("summary-banner"),
+        summaryTitle: document.getElementById("summary-title"),
+        summaryDesc: document.getElementById("summary-desc"),
+        kpiGrid: document.getElementById("kpi-grid"),
+        sectionChecks: document.getElementById("section-checks"),
+        sectionNetwork: document.getElementById("section-network"),
+        checksList: document.getElementById("checks-list"),
+        networkList: document.getElementById("network-list"),
+        btnCopy: document.getElementById("btn-copy"),
+        btnWhatsapp: document.getElementById("btn-whatsapp"),
+        btnRetry: document.getElementById("btn-retry"),
+        reportSummary: document.getElementById("report-summary"),
+        reportPre: document.getElementById("report-pre"),
+        linkCfSpeed: document.getElementById("link-cf-speed"),
+        footerNote: document.getElementById("footer-note"),
+      };
+
+      function collectEnv() {
+        var now = new Date();
+        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        var tz = "";
+        try {
+          tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        } catch (_) {
+          tz = "";
+        }
+        return {
+          utc: now.toISOString(),
+          local: now.toLocaleString() + (tz ? " (" + tz + ")" : ""),
+          onLine: navigator.onLine,
+          secureContext: Boolean(window.isSecureContext && window.crypto && window.crypto.subtle),
+          effectiveType: conn && conn.effectiveType ? conn.effectiveType : null,
+          rtt: conn && typeof conn.rtt === "number" ? conn.rtt : null,
+          downlink: conn && typeof conn.downlink === "number" ? conn.downlink : null,
+          browserSummary: summarizeUA(navigator.userAgent),
+          userAgent: navigator.userAgent,
+        };
+      }
+
+      function summarizeUA(ua) {
+        var browser = "Browser";
+        if (/Edg\//.test(ua)) browser = "Edge";
+        else if (/Firefox\//.test(ua)) browser = "Firefox";
+        else if (/Chrome\//.test(ua) && !/Chromium\//.test(ua)) browser = "Chrome";
+        else if (/Safari\//.test(ua)) browser = "Safari";
+
+        var os = "Unknown OS";
+        if (/Windows/.test(ua)) os = "Windows";
+        else if (/Android/.test(ua)) os = "Android";
+        else if (/iPhone|iPad|iPod/.test(ua)) os = "iOS";
+        else if (/Mac OS X/.test(ua)) os = "macOS";
+        else if (/Linux/.test(ua)) os = "Linux";
+
+        return browser + " / " + os;
+      }
+
+      function fetchWithTimeout(url, options, timeoutMs) {
+        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+        var opts = Object.assign({}, options, controller ? { signal: controller.signal } : {});
+        return fetch(url, opts).finally(function () {
+          if (timer) clearTimeout(timer);
+        });
+      }
+
+      function formatError(err, t) {
+        if (!err) return t.failed;
+        if (err.name === "AbortError") return t.timeout;
+        return err.message ? err.name + ": " + err.message : String(err);
+      }
+
+      function bustUrl(url) {
+        var sep = url.indexOf("?") === -1 ? "?" : "&";
+        return url + sep + "_chk=" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      function median(arr) {
+        if (!arr.length) return null;
+        var sorted = arr.slice().sort(function (a, b) { return a - b; });
+        var mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+      }
+
+      function jitter(arr) {
+        if (arr.length < 2) return 0;
+        var diffs = 0;
+        for (var i = 1; i < arr.length; i++) {
+          diffs += Math.abs(arr[i] - arr[i - 1]);
+        }
+        return Math.round(diffs / (arr.length - 1));
+      }
+
+      function summarizeSeries(total, coldMs, warmSamples, failed, lastError) {
+        var pool = warmSamples.length ? warmSamples : (coldMs !== null ? [coldMs] : []);
+        var med = median(pool);
+        var max = pool.length ? Math.max.apply(null, pool) : null;
+        var jit = warmSamples.length >= 2 ? jitter(warmSamples) : 0;
+        var lossPct = Math.round((failed / total) * 100);
+        var status = "ok";
+        if (failed === total) status = "fail";
+        else if (failed > 0 || jit > 100 || med > 1500) status = "warn";
+
+        return {
+          status: status,
+          total: total,
+          failed: failed,
+          lossPct: lossPct,
+          coldMs: coldMs,
+          medianMs: med,
+          maxMs: max,
+          jitterMs: jit,
+          lastError: lastError,
+        };
+      }
+
+      async function runSeriesProbe(key, url, count, timeoutMs) {
+        var coldMs = null;
+        var warmSamples = [];
+        var failed = 0;
+        var lastError = null;
+
+        for (var i = 0; i < count; i++) {
+          var started = performance.now();
+          try {
+            await fetchWithTimeout(
+              bustUrl(url),
+              { mode: "no-cors", cache: "no-store", credentials: "omit" },
+              timeoutMs
+            );
+            var ms = Math.max(1, Math.round(performance.now() - started));
+            if (i === 0) coldMs = ms;
+            else warmSamples.push(ms);
+          } catch (err) {
+            failed++;
+            lastError = formatError(err, STRINGS[state.lang]);
+          }
+        }
+
+        state[key] = summarizeSeries(count, coldMs, warmSamples, failed, lastError);
+        render();
+      }
+
+      async function runCloudflareEdgeProbe() {
+        var count = 4;
+        var coldMs = null;
+        var warmSamples = [];
+        var failed = 0;
+        var lastError = null;
+        var meta = { colo: null, asn: null, ip: null, city: null, country: null };
+
+        for (var i = 0; i < count; i++) {
+          var started = performance.now();
+          try {
+            var res = await fetchWithTimeout(
+              bustUrl("https://speed.cloudflare.com/cdn-cgi/trace"),
+              { cache: "no-store" },
+              8000
+            );
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            var text = await res.text();
+            var ms = Math.max(1, Math.round(performance.now() - started));
+            if (!meta.colo) {
+              text.split("\n").forEach(function (line) {
+                var idx = line.indexOf("=");
+                if (idx === -1) return;
+                var k = line.slice(0, idx).trim();
+                var v = line.slice(idx + 1).trim();
+                if (k === "colo" && v) meta.colo = v;
+                if (k === "ip" && v && !meta.ip) meta.ip = v;
+                if (k === "loc" && v && !meta.country) meta.country = v;
+              });
+            }
+            if (i === 0) coldMs = ms;
+            else warmSamples.push(ms);
+          } catch (err) {
+            failed++;
+            lastError = formatError(err, STRINGS[state.lang]);
+          }
+        }
+
+        state.cf = Object.assign(
+          summarizeSeries(count, coldMs, warmSamples, failed, lastError),
+          meta
+        );
+        render();
+      }
+
+      async function runDownloadTest() {
+        var bytes = 2000000;
+        var started = performance.now();
+        try {
+          var res = await fetchWithTimeout(
+            bustUrl("https://speed.cloudflare.com/__down?bytes=" + bytes),
+            { cache: "no-store" },
+            15000
+          );
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var buf = await res.arrayBuffer();
+          var ms = Math.max(1, Math.round(performance.now() - started));
+          var mbps = (buf.byteLength * 8) / (ms / 1000) / 1e6;
+          state.download = {
+            status: mbps < 2 ? "warn" : "ok",
+            mbps: mbps,
+            bytes: buf.byteLength,
+            ms: ms,
+            error: null,
+          };
+        } catch (err) {
+          state.download = {
+            status: "fail",
+            mbps: null,
+            bytes: 0,
+            ms: null,
+            error: formatError(err, STRINGS[state.lang]),
+          };
+        }
+        render();
+      }
+
+      async function runUploadTest() {
+        var size = 500 * 1024;
+        var payload = new Uint8Array(size);
+        var started = performance.now();
+        try {
+          var res = await fetchWithTimeout(
+            bustUrl("https://speed.cloudflare.com/__up"),
+            { method: "POST", body: payload, cache: "no-store" },
+            15000
+          );
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var ms = Math.max(1, Math.round(performance.now() - started));
+          var mbps = (size * 8) / (ms / 1000) / 1e6;
+          state.upload = {
+            status: mbps < 0.5 ? "warn" : "ok",
+            mbps: mbps,
+            bytes: size,
+            ms: ms,
+            error: null,
+          };
+        } catch (err) {
+          state.upload = {
+            status: "fail",
+            mbps: null,
+            bytes: 0,
+            ms: null,
+            error: formatError(err, STRINGS[state.lang]),
+          };
+        }
+        render();
+      }
+
+      async function runInternetProbe() {
+        var started = performance.now();
+        try {
+          await fetchWithTimeout(
+            bustUrl("https://www.gstatic.com/generate_204"),
+            { mode: "no-cors", cache: "no-store", credentials: "omit" },
+            8000
+          );
+          var ms = Math.max(1, Math.round(performance.now() - started));
+          state.internet = { status: ms > 3000 ? "warn" : "ok", ms: ms, error: null };
+        } catch (err) {
+          state.internet = { status: "fail", ms: null, error: formatError(err, STRINGS[state.lang]) };
+        }
+        render();
+      }
+
+      async function runIpLookup() {
+        try {
+          var res = await fetchWithTimeout("https://ipinfo.io/json", { cache: "no-store" }, 8000);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var data = await res.json();
+          var locParts = [data.city, data.region, data.country].filter(Boolean);
+          state.ipInfo = {
+            status: "ok",
+            ip: data.ip || null,
+            org: data.org || null,
+            location: locParts.length ? locParts.join(", ") : null,
+            error: null,
+          };
+        } catch (primaryErr) {
+          try {
+            var res2 = await fetchWithTimeout("https://api.ipify.org?format=json", { cache: "no-store" }, 6000);
+            if (!res2.ok) throw new Error("HTTP " + res2.status);
+            var data2 = await res2.json();
+            state.ipInfo = {
+              status: "warn",
+              ip: data2.ip || null,
+              org: null,
+              location: null,
+              error: null,
+            };
+          } catch (fallbackErr) {
+            state.ipInfo = {
+              status: "fail",
+              ip: null,
+              org: null,
+              location: null,
+              error: formatError(fallbackErr || primaryErr, STRINGS[state.lang]),
+            };
+          }
+        }
+        render();
+      }
+
+      async function runAll() {
+        state.running = true;
+        state.copied = false;
+        state.env = collectEnv();
+        state.internet = { status: "pending", ms: null, error: null };
+        state.web = emptySeries(6);
+        state.api = emptySeries(6);
+        state.cf = Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null });
+        state.download = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
+        state.upload = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
+        state.ipInfo = { status: "pending", ip: null, org: null, location: null, error: null };
+        render();
+
+        await Promise.all([
+          runInternetProbe(),
+          runIpLookup(),
+          runSeriesProbe("web", "https://app.aragro.com/api/up", 6, 8000),
+          runSeriesProbe("api", "https://api.aragro.com/", 6, 8000),
+          runCloudflareEdgeProbe().then(function () {
+            return runDownloadTest().then(runUploadTest);
+          }),
+        ]);
+
+        if (!state.ipInfo.ip && state.cf.ip) {
+          var cfLoc = [state.cf.city, state.cf.country].filter(Boolean).join(", ");
+          state.ipInfo = {
+            status: "ok",
+            ip: state.cf.ip,
+            org: state.cf.asn ? "AS" + state.cf.asn : null,
+            location: cfLoc || null,
+            error: null,
+          };
+        }
+
+        state.running = false;
+        render();
+      }
+
+      function computeDiagnosis() {
+        if (state.internet.status === "fail") return "NO_INTERNET";
+        if (state.web.status === "fail" || state.api.status === "fail") return "ARAGRO_UNREACHABLE";
+        if (state.web.failed > 0 || state.api.failed > 0) return "ARAGRO_PACKET_LOSS";
+        if (state.cf.status === "fail") return "CLOUDFLARE_EDGE_ISSUE";
+
+        var highJitter = (state.web.jitterMs || 0) > 100 || (state.api.jitterMs || 0) > 100;
+        var highLatency = (state.web.medianMs || 0) > 800 || (state.api.medianMs || 0) > 800;
+        var slowDown = state.download.mbps !== null && state.download.mbps < 2;
+        var slowUp = state.upload.mbps !== null && state.upload.mbps < 0.5;
+        if (highJitter || highLatency || slowDown || slowUp) return "UNSTABLE_OR_SLOW_LINK";
+
+        return "HEALTHY";
+      }
+
+      function badgeClass(status) {
+        if (status === "ok") return "badge badge--ok";
+        if (status === "warn") return "badge badge--warn";
+        if (status === "fail") return "badge badge--fail";
+        return "badge badge--pending";
+      }
+
+      function badgeText(status, t, series) {
+        if (status === "pending") return t.checking;
+        if (status === "fail") return t.failed;
+        if (status === "warn") return series && series.failed > 0 ? t.warn : t.slow;
+        return t.ok;
+      }
+
+      function createRow(label, sub, status, valueText) {
+        var row = document.createElement("div");
+        row.className = "row";
+
+        var main = document.createElement("div");
+        main.className = "row-main";
+
+        var lbl = document.createElement("div");
+        lbl.className = "row-label";
+        lbl.textContent = label;
+        main.appendChild(lbl);
+
+        if (sub) {
+          var subEl = document.createElement("div");
+          subEl.className = "row-sub";
+          subEl.textContent = sub;
+          main.appendChild(subEl);
+        }
+
+        row.appendChild(main);
+
+        if (status) {
+          var badge = document.createElement("span");
+          badge.className = badgeClass(status);
+          badge.textContent = valueText;
+          row.appendChild(badge);
+        }
+
+        return row;
+      }
+
+      function createKpiTile(label, value, tone) {
+        var tile = document.createElement("div");
+        tile.className = "kpi-tile";
+
+        var lbl = document.createElement("div");
+        lbl.className = "kpi-label";
+        lbl.textContent = label;
+
+        var val = document.createElement("div");
+        val.className = "kpi-value" + (tone ? " kpi-value--" + tone : "");
+        val.textContent = value;
+
+        tile.appendChild(lbl);
+        tile.appendChild(val);
+        return tile;
+      }
+
+      function resolvedIp() {
+        return state.ipInfo.ip || state.cf.ip || null;
+      }
+
+      function resolvedOrg() {
+        return state.ipInfo.org || (state.cf.asn ? "AS" + state.cf.asn : null);
+      }
+
+      function resolvedLocation() {
+        if (state.ipInfo.location) return state.ipInfo.location;
+        var cfLoc = [state.cf.city, state.cf.country].filter(Boolean);
+        return cfLoc.length ? cfLoc.join(", ") : null;
+      }
+
+      function formatSeriesReport(s) {
+        if (s.status === "pending") return "pending";
+        if (s.failed === s.total) return "FAIL (" + (s.lastError || "error") + ")";
+        return (
+          s.status.toUpperCase() +
+          " (median " + s.medianMs + "ms, max " + s.maxMs + "ms, jitter " + s.jitterMs +
+          "ms, cold " + (s.coldMs !== null ? s.coldMs + "ms" : "-") +
+          ", loss " + s.failed + "/" + s.total + ")"
+        );
+      }
+
+      function buildReportText() {
+        var t = STRINGS[state.lang];
+        var e = state.env;
+        var diag = state.running ? "RUNNING" : computeDiagnosis();
+        var netParts = [
+          "online=" + e.onLine,
+          "secure=" + e.secureContext,
+          e.effectiveType ? "net=" + e.effectiveType : null,
+          e.rtt !== null ? "rtt=" + e.rtt + "ms" : null,
+          e.downlink !== null ? "down=" + e.downlink + "Mbps" : null,
+        ].filter(Boolean);
+
+        var dlStr = state.download.mbps !== null ? state.download.mbps.toFixed(1) + " Mbps (" + state.download.ms + "ms)" : (state.download.error || t.unavailable);
+        var ulStr = state.upload.mbps !== null ? state.upload.mbps.toFixed(1) + " Mbps (" + state.upload.ms + "ms)" : (state.upload.error || t.unavailable);
+        var cfLabel = state.cf.colo ? "Cloudflare Edge (" + state.cf.colo + ")" : "Cloudflare Edge";
+
+        return [
+          "Aragro Connection Check",
+          "Diagnosis: " + diag,
+          "Time (UTC): " + e.utc,
+          "Time (Local): " + e.local,
+          "IP: " + (resolvedIp() || t.unavailable),
+          "ISP: " + (resolvedOrg() || t.unavailable),
+          "Location: " + (resolvedLocation() || t.unavailable),
+          "Download: " + dlStr,
+          "Upload: " + ulStr,
+          "Internet: " + (state.internet.ms !== null ? state.internet.status.toUpperCase() + " (" + state.internet.ms + "ms)" : (state.internet.error || t.unavailable)),
+          "app.aragro.com: " + formatSeriesReport(state.web),
+          "api.aragro.com: " + formatSeriesReport(state.api),
+          cfLabel + ": " + formatSeriesReport(state.cf),
+          "Browser: " + e.browserSummary + " (" + netParts.join(", ") + ")",
+          "User-Agent: " + e.userAgent,
+        ].join("\n");
+      }
+
+      function renderBanner(t) {
+        if (state.running) {
+          els.summaryBanner.className = "banner banner--running";
+          els.summaryTitle.textContent = t.banner.runningTitle;
+          els.summaryDesc.textContent = t.banner.runningDesc;
+          return;
+        }
+
+        var diag = computeDiagnosis();
+        var cls = "banner ";
+        if (diag === "HEALTHY") cls += "banner--ok";
+        else if (diag === "NO_INTERNET" || diag === "ARAGRO_UNREACHABLE" || diag === "ARAGRO_PACKET_LOSS") cls += "banner--fail";
+        else cls += "banner--warn";
+
+        els.summaryBanner.className = cls;
+        els.summaryTitle.textContent = t.banner[diag].title;
+        els.summaryDesc.textContent = t.banner[diag].desc;
+      }
+
+      function renderKpis(t) {
+        var dlVal = state.download.status === "pending"
+          ? "..."
+          : state.download.mbps !== null ? state.download.mbps.toFixed(1) + " Mbps" : t.failed;
+        var ulVal = state.upload.status === "pending"
+          ? "..."
+          : state.upload.mbps !== null ? state.upload.mbps.toFixed(1) + " Mbps" : t.failed;
+        var apiVal = state.api.status === "pending"
+          ? "..."
+          : state.api.medianMs !== null ? state.api.medianMs + " ms" : t.failed;
+
+        var worstJitter = Math.max(state.web.jitterMs || 0, state.api.jitterMs || 0);
+        var worstLoss = Math.max(state.web.lossPct || 0, state.api.lossPct || 0);
+        var jlPending = state.web.status === "pending" || state.api.status === "pending";
+        var jlVal = jlPending ? "..." : worstJitter + " ms · " + worstLoss + "%";
+        var jlTone = jlPending ? null : (worstLoss > 0 ? "fail" : (worstJitter > 100 ? "warn" : "ok"));
+
+        els.kpiGrid.replaceChildren(
+          createKpiTile(t.kpi.download, dlVal, state.download.status === "pending" ? null : state.download.status),
+          createKpiTile(t.kpi.upload, ulVal, state.upload.status === "pending" ? null : state.upload.status),
+          createKpiTile(t.kpi.api, apiVal, state.api.status === "pending" ? null : state.api.status),
+          createKpiTile(t.kpi.jitterLoss, jlVal, jlTone)
+        );
+      }
+
+      function render() {
+        var t = STRINGS[state.lang];
+        document.documentElement.lang = state.lang;
+        document.title = t.pageTitle;
+        els.headerTitle.textContent = t.headerTitle;
+        els.sectionChecks.textContent = t.sectionChecks;
+        els.sectionNetwork.textContent = t.sectionNetwork;
+        els.btnCopy.textContent = state.copied ? t.copiedBtn : t.copyBtn;
+        els.btnWhatsapp.textContent = t.whatsappBtn;
+        els.btnRetry.textContent = state.running ? t.retryingBtn : t.retryBtn;
+        els.btnRetry.disabled = state.running;
+        els.reportSummary.textContent = t.reportSummary;
+        els.linkCfSpeed.textContent = t.cfSpeedLink;
+        els.footerNote.textContent = t.footerNote;
+        els.btnEs.setAttribute("aria-pressed", String(state.lang === "es"));
+        els.btnEn.setAttribute("aria-pressed", String(state.lang === "en"));
+
+        renderBanner(t);
+        renderKpis(t);
+
+        var speedStatus = "ok";
+        if (state.download.status === "pending" || state.upload.status === "pending") speedStatus = "pending";
+        else if (state.download.status === "fail" && state.upload.status === "fail") speedStatus = "fail";
+        else if (state.download.status !== "ok" || state.upload.status !== "ok") speedStatus = "warn";
+
+        var cfLabel = state.cf.colo ? t.labels.cfEdge + " (PoP: " + state.cf.colo + ")" : t.labels.cfEdge;
+
+        els.checksList.replaceChildren(
+          createRow(
+            t.labels.internet,
+            state.internet.ms !== null ? state.internet.ms + " ms" : (state.internet.error || t.labels.internetSub),
+            state.internet.status,
+            badgeText(state.internet.status, t)
+          ),
+          createRow(
+            t.labels.web,
+            state.web.status === "pending" ? t.labels.webSub : t.seriesDetail(state.web),
+            state.web.status,
+            badgeText(state.web.status, t, state.web)
+          ),
+          createRow(
+            t.labels.api,
+            state.api.status === "pending" ? t.labels.apiSub : t.seriesDetail(state.api),
+            state.api.status,
+            badgeText(state.api.status, t, state.api)
+          ),
+          createRow(
+            cfLabel,
+            state.cf.status === "pending" ? t.labels.cfEdgeSub : t.seriesDetail(state.cf),
+            state.cf.status,
+            badgeText(state.cf.status, t, state.cf)
+          ),
+          createRow(
+            t.labels.speed,
+            speedStatus === "pending" && state.download.status === "pending" && state.upload.status === "pending"
+              ? t.labels.speedSub
+              : t.speedDetail(state.download, state.upload, t),
+            speedStatus,
+            badgeText(speedStatus, t)
+          )
+        );
+
+        var ip = resolvedIp();
+        var org = resolvedOrg();
+        var loc = resolvedLocation();
+        var ipValue = ip ? (org ? ip + " · " + org : ip) : (state.ipInfo.error || t.checking);
+        var e = state.env;
+        var connInfo = [
+          e.browserSummary,
+          "onLine=" + (e.onLine ? t.yes : t.no),
+          "HTTPS=" + (e.secureContext ? t.yes : t.no),
+          e.effectiveType ? e.effectiveType.toUpperCase() : null,
+          e.rtt !== null ? "RTT ~" + e.rtt + "ms" : null,
+        ].filter(Boolean).join(" · ");
+
+        els.networkList.replaceChildren(
+          createRow(
+            t.labels.ipIsp,
+            ipValue,
+            state.ipInfo.status === "pending" && !ip ? "pending" : (ip ? "ok" : "warn"),
+            state.ipInfo.status === "pending" && !ip ? t.checking : (ip ? t.ok : t.unavailable)
+          ),
+          createRow(t.labels.location, loc || (state.ipInfo.status === "pending" ? t.checking : t.unavailable)),
+          createRow(t.labels.browserNet, connInfo),
+          createRow(t.labels.timestamp, e.local)
+        );
+
+        var reportText = buildReportText();
+        els.reportPre.textContent = reportText;
+        els.btnWhatsapp.href = "https://wa.me/?text=" + encodeURIComponent(reportText);
+      }
+
+      function setLang(lang) {
+        state.lang = lang;
+        state.copied = false;
+        render();
+      }
+
+      function copyReport() {
+        var text = buildReportText();
+        var done = function () {
+          state.copied = true;
+          render();
+          setTimeout(function () {
+            state.copied = false;
+            render();
+          }, 2500);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+
+        function fallbackCopy() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          try {
+            document.execCommand("copy");
+          } catch (_) {}
+          document.body.removeChild(ta);
+          done();
+        }
+      }
+
+      els.btnEs.addEventListener("click", function () { setLang("es"); });
+      els.btnEn.addEventListener("click", function () { setLang("en"); });
+      els.btnCopy.addEventListener("click", copyReport);
+      els.btnRetry.addEventListener("click", runAll);
+
+      runAll();
+    })();
+  </script>
+</body>
+</html>
