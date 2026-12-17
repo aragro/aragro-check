@@ -504,7 +504,7 @@
       <span class="banner-dot" aria-hidden="true"></span>
       <div>
         <h1 class="banner-title" id="summary-title">Probando conexión...</h1>
-        <p class="banner-desc" id="summary-desc">Esto tarda unos 4–6 segundos (~2.5 MB).</p>
+        <p class="banner-desc" id="summary-desc">Esto tarda unos 4–6 segundos (~3 MB).</p>
       </div>
     </section>
 
@@ -578,10 +578,20 @@
             webSub: "6 muestras consecutivas (frío + cálido)",
             api: "Aragro API",
             apiSub: "6 muestras consecutivas (frío + cálido)",
+            webAsset: "Aragro Asset",
+            webAssetSub: "3 descargas de una imagen (50 KB)",
             stagingWeb: "Staging Web",
             stagingWebSub: "6 muestras consecutivas (frío + cálido)",
             stagingApi: "Staging API",
             stagingApiSub: "6 muestras consecutivas (frío + cálido)",
+            stagingWebAsset: "Staging Asset",
+            stagingWebAssetSub: "3 descargas de una imagen (50 KB)",
+            betaWeb: "Beta Web",
+            betaWebSub: "6 muestras consecutivas (frío + cálido)",
+            betaApi: "Beta API",
+            betaApiSub: "6 muestras consecutivas (frío + cálido)",
+            betaWebAsset: "Beta Asset",
+            betaWebAssetSub: "3 descargas de una imagen (50 KB)",
             cfEdge: "Cloudflare Edge",
             cfEdgeSub: "Ruta hacia el nodo Cloudflare más cercano",
             speed: "Velocidad (Download / Upload)",
@@ -671,10 +681,20 @@
             webSub: "6 sequential probes (cold + warm)",
             api: "Aragro API",
             apiSub: "6 sequential probes (cold + warm)",
+            webAsset: "Aragro Asset",
+            webAssetSub: "3 downloads of an image (50 KB)",
             stagingWeb: "Staging Web",
             stagingWebSub: "6 sequential probes (cold + warm)",
             stagingApi: "Staging API",
             stagingApiSub: "6 sequential probes (cold + warm)",
+            stagingWebAsset: "Staging Asset",
+            stagingWebAssetSub: "3 downloads of an image (50 KB)",
+            betaWeb: "Beta Web",
+            betaWebSub: "6 sequential probes (cold + warm)",
+            betaApi: "Beta API",
+            betaApiSub: "6 sequential probes (cold + warm)",
+            betaWebAsset: "Beta Asset",
+            betaWebAssetSub: "3 downloads of an image (50 KB)",
             cfEdge: "Cloudflare Edge",
             cfEdgeSub: "Route to nearest Cloudflare PoP",
             speed: "Speed (Download / Upload)",
@@ -731,6 +751,8 @@
         },
       };
 
+      var ASSET_PATH = "/images/android-chrome-512x512.png";
+
       var initialLang = new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "es";
 
       function emptySeries(total) {
@@ -754,8 +776,13 @@
         internet: { status: "pending", ms: null, error: null },
         web: emptySeries(6),
         api: emptySeries(6),
+        webAsset: emptySeries(3),
         stagingWeb: emptySeries(6),
         stagingApi: emptySeries(6),
+        stagingWebAsset: emptySeries(3),
+        betaWeb: emptySeries(6),
+        betaApi: emptySeries(6),
+        betaWebAsset: emptySeries(3),
         cf: Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null }),
         download: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
         upload: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
@@ -882,7 +909,32 @@
         };
       }
 
-      async function runSeriesProbe(key, url, count, timeoutMs) {
+      function pingUrl(url, timeoutMs) {
+        return fetchWithTimeout(url, { mode: "no-cors", cache: "no-store", credentials: "omit" }, timeoutMs);
+      }
+
+      // A no-cors fetch resolves on headers and hides the HTTP status; an <img>
+      // loads only when the whole file arrives and is a valid image.
+      function loadImage(url, timeoutMs) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          var timer = setTimeout(function () {
+            finish();
+            img.src = "";
+            reject({ name: "AbortError" });
+          }, timeoutMs);
+          function finish() {
+            clearTimeout(timer);
+            img.onload = img.onerror = null;
+          }
+          img.onload = function () { finish(); resolve(); };
+          img.onerror = function () { finish(); reject(null); };
+          img.src = url;
+        });
+      }
+
+      async function runSeriesProbe(key, url, count, timeoutMs, request) {
+        request = request || pingUrl;
         var coldMs = null;
         var warmSamples = [];
         var failed = 0;
@@ -891,11 +943,7 @@
         for (var i = 0; i < count; i++) {
           var started = performance.now();
           try {
-            await fetchWithTimeout(
-              bustUrl(url),
-              { mode: "no-cors", cache: "no-store", credentials: "omit" },
-              timeoutMs
-            );
+            await request(bustUrl(url), timeoutMs);
             var ms = Math.max(1, Math.round(performance.now() - started));
             if (i === 0) coldMs = ms;
             else warmSamples.push(ms);
@@ -1079,21 +1127,36 @@
         state.internet = { status: "pending", ms: null, error: null };
         state.web = emptySeries(6);
         state.api = emptySeries(6);
+        state.webAsset = emptySeries(3);
         state.stagingWeb = emptySeries(6);
         state.stagingApi = emptySeries(6);
+        state.stagingWebAsset = emptySeries(3);
+        state.betaWeb = emptySeries(6);
+        state.betaApi = emptySeries(6);
+        state.betaWebAsset = emptySeries(3);
         state.cf = Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null });
         state.download = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
         state.upload = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
         state.ipInfo = { status: "pending", ip: null, org: null, location: null, error: null };
         render();
 
+        // Production latency decides the diagnosis, so measure it before the
+        // other checks start competing for bandwidth.
         await Promise.all([
           runInternetProbe(),
           runIpLookup(),
           runSeriesProbe("web", "https://app.aragro.com/api/up", 6, 8000),
           runSeriesProbe("api", "https://api.aragro.com/", 6, 8000),
+        ]);
+
+        await Promise.all([
+          runSeriesProbe("webAsset", "https://app.aragro.com" + ASSET_PATH, 3, 8000, loadImage),
           runSeriesProbe("stagingWeb", "https://staging.aragro.com/api/up", 6, 8000),
           runSeriesProbe("stagingApi", "https://staging-api.aragro.com/", 6, 8000),
+          runSeriesProbe("stagingWebAsset", "https://staging.aragro.com" + ASSET_PATH, 3, 8000, loadImage),
+          runSeriesProbe("betaWeb", "https://beta.aragro.com/api/up", 6, 8000),
+          runSeriesProbe("betaApi", "https://beta-api.aragro.com/", 6, 8000),
+          runSeriesProbe("betaWebAsset", "https://beta.aragro.com" + ASSET_PATH, 3, 8000, loadImage),
           runCloudflareEdgeProbe().then(function () {
             return runDownloadTest().then(runUploadTest);
           }),
@@ -1117,7 +1180,7 @@
       function computeDiagnosis() {
         if (state.internet.status === "fail") return "NO_INTERNET";
         if (state.web.status === "fail" || state.api.status === "fail") return "ARAGRO_UNREACHABLE";
-        if (state.web.failed > 0 || state.api.failed > 0) return "ARAGRO_PACKET_LOSS";
+        if (state.web.failed > 0 || state.api.failed > 0 || state.webAsset.failed > 0) return "ARAGRO_PACKET_LOSS";
         if (state.cf.status === "fail") return "CLOUDFLARE_EDGE_ISSUE";
 
         var highJitter = (state.web.jitterMs || 0) > 100 || (state.api.jitterMs || 0) > 100;
@@ -1245,8 +1308,13 @@
           "Internet: " + (state.internet.ms !== null ? state.internet.status.toUpperCase() + " (" + state.internet.ms + "ms)" : (state.internet.error || t.unavailable)),
           "app.aragro.com: " + formatSeriesReport(state.web),
           "api.aragro.com: " + formatSeriesReport(state.api),
+          "app.aragro.com asset: " + formatSeriesReport(state.webAsset),
           "staging.aragro.com: " + formatSeriesReport(state.stagingWeb),
           "staging-api.aragro.com: " + formatSeriesReport(state.stagingApi),
+          "staging.aragro.com asset: " + formatSeriesReport(state.stagingWebAsset),
+          "beta.aragro.com: " + formatSeriesReport(state.betaWeb),
+          "beta-api.aragro.com: " + formatSeriesReport(state.betaApi),
+          "beta.aragro.com asset: " + formatSeriesReport(state.betaWebAsset),
           cfLabel + ": " + formatSeriesReport(state.cf),
           "Browser: " + e.browserSummary + " (" + netParts.join(", ") + ")",
           "User-Agent: " + e.userAgent,
@@ -1344,6 +1412,12 @@
             badgeText(state.api.status, t, state.api)
           ),
           createRow(
+            t.labels.webAsset,
+            state.webAsset.status === "pending" ? t.labels.webAssetSub : t.seriesDetail(state.webAsset),
+            state.webAsset.status,
+            badgeText(state.webAsset.status, t, state.webAsset)
+          ),
+          createRow(
             t.labels.stagingWeb,
             state.stagingWeb.status === "pending" ? t.labels.stagingWebSub : t.seriesDetail(state.stagingWeb),
             state.stagingWeb.status,
@@ -1354,6 +1428,30 @@
             state.stagingApi.status === "pending" ? t.labels.stagingApiSub : t.seriesDetail(state.stagingApi),
             state.stagingApi.status,
             badgeText(state.stagingApi.status, t, state.stagingApi)
+          ),
+          createRow(
+            t.labels.stagingWebAsset,
+            state.stagingWebAsset.status === "pending" ? t.labels.stagingWebAssetSub : t.seriesDetail(state.stagingWebAsset),
+            state.stagingWebAsset.status,
+            badgeText(state.stagingWebAsset.status, t, state.stagingWebAsset)
+          ),
+          createRow(
+            t.labels.betaWeb,
+            state.betaWeb.status === "pending" ? t.labels.betaWebSub : t.seriesDetail(state.betaWeb),
+            state.betaWeb.status,
+            badgeText(state.betaWeb.status, t, state.betaWeb)
+          ),
+          createRow(
+            t.labels.betaApi,
+            state.betaApi.status === "pending" ? t.labels.betaApiSub : t.seriesDetail(state.betaApi),
+            state.betaApi.status,
+            badgeText(state.betaApi.status, t, state.betaApi)
+          ),
+          createRow(
+            t.labels.betaWebAsset,
+            state.betaWebAsset.status === "pending" ? t.labels.betaWebAssetSub : t.seriesDetail(state.betaWebAsset),
+            state.betaWebAsset.status,
+            badgeText(state.betaWebAsset.status, t, state.betaWebAsset)
           ),
           createRow(
             cfLabel,
