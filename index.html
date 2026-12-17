@@ -574,10 +574,14 @@
           labels: {
             internet: "Internet general",
             internetSub: "Conectividad básica desde este dispositivo",
-            web: "Aragro Web (app.aragro.com)",
+            web: "Aragro Web",
             webSub: "6 muestras consecutivas (frío + cálido)",
-            api: "Aragro API (api.aragro.com)",
+            api: "Aragro API",
             apiSub: "6 muestras consecutivas (frío + cálido)",
+            stagingWeb: "Staging Web",
+            stagingWebSub: "6 muestras consecutivas (frío + cálido)",
+            stagingApi: "Staging API",
+            stagingApiSub: "6 muestras consecutivas (frío + cálido)",
             cfEdge: "Cloudflare Edge",
             cfEdgeSub: "Ruta hacia el nodo Cloudflare más cercano",
             speed: "Velocidad (Download / Upload)",
@@ -663,10 +667,14 @@
           labels: {
             internet: "General internet",
             internetSub: "Basic connectivity from this device",
-            web: "Aragro Web (app.aragro.com)",
+            web: "Aragro Web",
             webSub: "6 sequential probes (cold + warm)",
-            api: "Aragro API (api.aragro.com)",
+            api: "Aragro API",
             apiSub: "6 sequential probes (cold + warm)",
+            stagingWeb: "Staging Web",
+            stagingWebSub: "6 sequential probes (cold + warm)",
+            stagingApi: "Staging API",
+            stagingApiSub: "6 sequential probes (cold + warm)",
             cfEdge: "Cloudflare Edge",
             cfEdgeSub: "Route to nearest Cloudflare PoP",
             speed: "Speed (Download / Upload)",
@@ -746,6 +754,8 @@
         internet: { status: "pending", ms: null, error: null },
         web: emptySeries(6),
         api: emptySeries(6),
+        stagingWeb: emptySeries(6),
+        stagingApi: emptySeries(6),
         cf: Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null }),
         download: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
         upload: { status: "pending", mbps: null, bytes: 0, ms: null, error: null },
@@ -1069,6 +1079,8 @@
         state.internet = { status: "pending", ms: null, error: null };
         state.web = emptySeries(6);
         state.api = emptySeries(6);
+        state.stagingWeb = emptySeries(6);
+        state.stagingApi = emptySeries(6);
         state.cf = Object.assign(emptySeries(4), { colo: null, asn: null, ip: null, city: null, country: null });
         state.download = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
         state.upload = { status: "pending", mbps: null, bytes: 0, ms: null, error: null };
@@ -1080,6 +1092,8 @@
           runIpLookup(),
           runSeriesProbe("web", "https://app.aragro.com/api/up", 6, 8000),
           runSeriesProbe("api", "https://api.aragro.com/", 6, 8000),
+          runSeriesProbe("stagingWeb", "https://staging.aragro.com/api/up", 6, 8000),
+          runSeriesProbe("stagingApi", "https://staging-api.aragro.com/", 6, 8000),
           runCloudflareEdgeProbe().then(function () {
             return runDownloadTest().then(runUploadTest);
           }),
@@ -1231,6 +1245,8 @@
           "Internet: " + (state.internet.ms !== null ? state.internet.status.toUpperCase() + " (" + state.internet.ms + "ms)" : (state.internet.error || t.unavailable)),
           "app.aragro.com: " + formatSeriesReport(state.web),
           "api.aragro.com: " + formatSeriesReport(state.api),
+          "staging.aragro.com: " + formatSeriesReport(state.stagingWeb),
+          "staging-api.aragro.com: " + formatSeriesReport(state.stagingApi),
           cfLabel + ": " + formatSeriesReport(state.cf),
           "Browser: " + e.browserSummary + " (" + netParts.join(", ") + ")",
           "User-Agent: " + e.userAgent,
@@ -1326,6 +1342,18 @@
             state.api.status === "pending" ? t.labels.apiSub : t.seriesDetail(state.api),
             state.api.status,
             badgeText(state.api.status, t, state.api)
+          ),
+          createRow(
+            t.labels.stagingWeb,
+            state.stagingWeb.status === "pending" ? t.labels.stagingWebSub : t.seriesDetail(state.stagingWeb),
+            state.stagingWeb.status,
+            badgeText(state.stagingWeb.status, t, state.stagingWeb)
+          ),
+          createRow(
+            t.labels.stagingApi,
+            state.stagingApi.status === "pending" ? t.labels.stagingApiSub : t.seriesDetail(state.stagingApi),
+            state.stagingApi.status,
+            badgeText(state.stagingApi.status, t, state.stagingApi)
           ),
           createRow(
             cfLabel,
